@@ -924,6 +924,34 @@ const CREW_FACTS = {
     "Dolphins can live to be 40 or 50 years old.",
     "Dolphins talk to each other with clicks, whistles, and squeaks.",
   ],
+  porcupine: [
+    "A porcupine has about 30,000 quills, and they grow back when they fall out.",
+    "Porcupines can't shoot their quills. The quills come loose when something touches them.",
+    "Baby porcupines are called porcupettes, and their quills are soft when they're born.",
+    "Porcupines are great climbers and spend a lot of time up in trees.",
+    "Porcupines love salt so much they'll chew on canoe paddles and tool handles.",
+    "A porcupine's quills have tiny barbs, like fish hooks, so they stick.",
+    "Porcupines are mostly nighttime animals. They nap in trees and hollow logs during the day.",
+    "Porcupines eat bark, leaves, twigs, and buds. In winter they eat the inside of tree bark.",
+    "A porcupine can live about 15 years in the wild.",
+    "Porcupines make a lot of noise: grunts, whines, moans, and tooth chattering.",
+    "Porcupines are slow walkers, so they don't run from danger. They turn their back and raise their quills.",
+    "North American porcupines are the second-biggest rodent on the continent, after the beaver.",
+  ],
+  donkey: [
+    "Donkeys can hear each other bray from over a mile away.",
+    "A donkey's big ears help it stay cool. They let heat out, like a radiator.",
+    "Donkeys have an amazing memory. They can recognize a donkey friend after 25 years apart.",
+    "Donkeys aren't stubborn. They just stop and think before doing something that looks risky.",
+    "A baby donkey is called a foal, and it can stand up within an hour of being born.",
+    "Donkeys are desert animals, so they don't like rain much and will look for shelter.",
+    "A donkey's bray goes hee on the breath in and haw on the breath out.",
+    "Donkeys can live 30 to 40 years, longer than most horses.",
+    "Donkeys make great guard animals. They'll chase off coyotes and foxes to protect sheep and goats.",
+    "A donkey's hooves are tougher than a horse's, made for rocky ground.",
+    "Donkeys like company. A lonely donkey gets sad, so they're usually kept in pairs.",
+    "A mule is what you get when a donkey and a horse have a baby.",
+  ],
   turtle: [
     "A turtle's shell is part of its body. It can't crawl out of it.",
     "Some turtles can live to be over 100 years old.",
@@ -960,7 +988,7 @@ document.addEventListener("click", e => {
   if (b.id !== "visitor" || !visitor) return;   // Beavy just wiggles; a visitor shares a fact
   const bub = $("factbubble"); if (!bub) return;
   factIdx++;
-  const list = CREW_FACTS[visitor.key];
+  const list = CREW_FACTS[visitor.key] || BEAVER_FACTS;
   bub.innerHTML = `<b>${visitor.fact} fact</b>${list[factIdx % list.length]}`;
   bub.hidden = false;
 });
