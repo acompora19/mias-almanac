@@ -219,7 +219,7 @@ function parseOpenMeteo(om, now = Date.now()) {
     t: parseLocal(s, off), temp: H.temperature_2m[i], feels: H.apparent_temperature[i],
     pop: H.precipitation_probability[i] ?? 0, precip: H.precipitation[i] ?? 0, snow: H.snowfall[i] ?? 0,
     code: H.weather_code[i], wind: H.wind_speed_10m[i], gust: H.wind_gusts_10m[i], dir: H.wind_direction_10m[i],
-    pres: (H.surface_pressure[i] ?? 0) * 0.02953, uv: H.uv_index[i] ?? 0, isDay: !!H.is_day[i]
+    pres: (H.surface_pressure[i] ?? 0) * 0.02953, uv: H.uv_index[i] ?? 0, isDay: !!H.is_day[i], cloud: H.cloud_cover?.[i] ?? null
   })).filter(h => h.temp != null);
   const dIdx = om.daily.time.map((s, i) => i);
   const suns = dIdx.map(i => ({ rise: parseLocal(om.daily.sunrise[i], off), set: parseLocal(om.daily.sunset[i], off) }))
@@ -273,7 +273,7 @@ function easter(y) {   // Western Easter (anonymous Gregorian algorithm): [month
 }
 // Beavy wears the holiday outfit for two weeks: the week before and the week of the holiday, up to the day itself.
 // On the day he says the greeting; before that, he counts down. If two overlap, the next one coming up wins.
-function holidayFor(t, off) {
+function holidayFor(t, off, artOnly = false) {   // artOnly: nearest holiday Beavy has an outfit for
   const d = LT(t, off), y = d.getUTCFullYear(), today = Date.UTC(y, d.getUTCMonth(), d.getUTCDate());
   const dates = yr => {
     const [em, ed] = easter(yr), nov1 = new Date(Date.UTC(yr, 10, 1)).getUTCDay(), tg = 1 + ((4 - nov1 + 7) % 7) + 21;
@@ -283,6 +283,7 @@ function holidayFor(t, off) {
       [2, 17, "stpatrick", "St. Patrick's Day", "Happy St. Patrick's Day! Beavy's wearing green. ☘️"],
       [em, ed, "easter", "Easter", "Happy Easter from Beavy! 🐣"],
       [6, 4, "july4", "the Fourth of July", "Happy Fourth of July from Beavy! 🎆"],
+      [9, 25, "birthday", "Mia's birthday", "Happy birthday, Mia! 🎂"],
       [9, 31, "halloween", "Halloween", "Happy Halloween! Beavy's ready for trick-or-treating. 🎃"],
       [10, tg, "thanksgiving", "Thanksgiving", "Happy Thanksgiving from Beavy! 🦃"],
       [11, 24, "christmas", "Christmas Eve", "Merry Christmas Eve from Beavy! 🎄"],
@@ -290,7 +291,7 @@ function holidayFor(t, off) {
       [11, 31, "newyear", "New Year's Eve", "Happy New Year's Eve from Beavy! 🎉"],
     ].map(([m, dd, key, name, greet]) => ({ key, name, greet, days: Math.round((Date.UTC(yr, m, dd) - today) / DAY) }));
   };
-  const next = [...dates(y), ...dates(y + 1)].filter(h => h.days >= 0 && h.days <= 13 && (h.days === 0 || !/Eve$/.test(h.name)))
+  const next = [...dates(y), ...dates(y + 1)].filter(h => h.days >= 0 && h.days <= 13 && (h.days === 0 || !/Eve$/.test(h.name)) && (!artOnly || HOLIDAY_ART.includes(h.key)))
     .sort((a, b) => a.days - b.days)[0];   // count down to the day itself; the Eve only gets its greeting
   if (!next) return null;
   const emoji = next.greet.match(/\S+$/)[0];
@@ -329,10 +330,10 @@ function visitorFor(t, off, gear, hol = null) {
     line: hol?.key === "thanksgiving" && hol.today ? "Gobble is visiting for Thanksgiving! Gobble gobble!" : c.line };
 }
 // On a holiday itself (not the Eve), the whole crew comes over. Returns the six dressed for it, or null.
-function partyFor(t, off, gear, hol = null) {
+function partyFor(t, off, gear, hol = null, outfitHol = hol) {
   if (!hol?.today || /Eve$/.test(hol.name)) return null;
   const guests = Object.keys(CREW).map(key => {
-    const c = CREW[key], outfit = c.holidays.includes(hol.key) ? hol.key : (CREW_OUTFIT[gear] || "windy");
+    const c = CREW[key], outfit = outfitHol && c.holidays.includes(outfitHol.key) ? outfitHol.key : (CREW_OUTFIT[gear] || "windy");
     return { key, ...c, outfit, img: `crew-${key}-${outfit}` };
   });
   const what = hol.name.replace(/^the /, "");
