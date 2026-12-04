@@ -310,6 +310,7 @@ footer{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:
   <p class="banner" id="banner" hidden></p>
 
   <section class="card nowcard" id="nowcard" aria-label="Current conditions"></section>
+  <section class="card" id="stickercard" aria-label="Mia's sticker book" hidden></section>
   <section class="card" aria-label="Hourly forecast">
     <div class="card-h"><h2>The next 48 hours</h2><span class="label">temp · chance of precip</span></div>
     <div class="hourly" id="hourly"></div>
@@ -327,7 +328,6 @@ footer{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:
     <div class="days" id="days"></div>
   </section>
   <section class="card" id="skycard" aria-label="Tonight's sky" hidden></section>
-  <section class="card" id="stickercard" aria-label="Mia's sticker book" hidden></section>
   <section class="card" aria-label="Barometer, sun and moon">
     <div class="card-h"><h2>Barometer, sun &amp; moon</h2><span class="label">for the angler</span></div>
     <div class="out" id="out"></div>
@@ -915,6 +915,12 @@ const BEAVER_FACTS = [
   "Beavers almost disappeared from North America because of the fur trade, but now they are back."
 ];
 let visitor = null;   // today's visiting animal, if any (set when the now card renders)
+// If a picture comes through broken (a bad cached copy, a flaky connection), fetch it fresh once.
+document.addEventListener("error", e => {
+  const img = e.target; if (!(img instanceof HTMLImageElement) || !img.classList.contains("gear") && !img.closest(".sticker")) return;
+  if (img.dataset.retried) return; img.dataset.retried = "1";
+  img.src = img.src.split("?")[0] + "?fresh=" + Date.now();
+}, true);
 
 /* ---------- Mia's sticker book: every outfit she's seen, saved on this phone ---------- */
 const WEATHER_NAMES = { sunny: "Sunny", rainy: "Rainy", snowy: "Snowy", windy: "Windy", hot: "Hot", fall: "Fall", spring: "Spring", extreme: "Bitter cold" };
