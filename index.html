@@ -136,8 +136,6 @@ button{cursor:pointer}
 .party .guests{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 6px}
 .party .guests .buddy{width:70px}
 .grizzy{border-style:solid}
-.speak{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;padding:6px 10px;border-radius:999px;cursor:pointer;align-self:flex-start}
-.speak[aria-pressed="true"]{background:var(--accent);color:var(--paper,#fff);border-color:var(--accent)}
 .sky{display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.4}
 .sky p{margin:0;display:grid;grid-template-columns:24px 1fr;gap:6px;align-items:baseline}
 .sky .say{font-family:var(--f-display);font-style:italic;font-size:17px;color:var(--accent)}
@@ -723,7 +721,6 @@ function render() {
     ${party ? `<div class="visit party"><p><span class="label">Visiting Beavy today: everyone!</span>${esc(party.line)}<span class="hint">Tap a friend for a fact.</span></p><div class="guests">${party.guests.map(g => `<button class="buddy visitor" type="button" data-key="${g.key}" aria-label="Tap ${esc(g.name)} for a ${esc(g.fact.toLowerCase())} fact"><img class="gear" src="${g.img}.webp" alt="${esc(g.fact)}, dressed for ${esc(party.holiday.name.replace(/^the /, ""))}" width="70" height="87" loading="lazy" decoding="async"></button>`).join("")}</div></div>` :
     vis ? `<div class="visit"><button class="buddy visitor" id="visitor" data-key="${vis.key}" type="button" aria-label="Tap ${esc(vis.name)} for a ${esc(vis.fact.toLowerCase())} fact"><img class="gear" src="${vis.img}.webp" alt="${esc(vis.fact)} visiting, dressed for ${hol?.art ? hol.name.replace(/^the /, "") : "the weather"}" width="98" height="121" decoding="async"></button><p><span class="label">Visiting Beavy today</span>${esc(vis.line)}<span class="hint">Tap ${esc(vis.name)} for a fact. ${tmrw ? `Tomorrow: ${esc(tmrw.name)} ${tmrw.line.match(/\S+$/)[0]}` : ""}</span></p></div>` : ""}
     <p class="wear"><span class="label">What should Mia wear?</span><span><b>${who} to wear</b> ${esc(wearFor(gear, fc, D.now))}</span></p>
-    <button class="speak" id="speak" type="button" aria-pressed="false">🔊 Read it to Mia</button>
     <p class="fact-bubble" id="factbubble" hidden></p>
     ${walk ? `<div class="visit grizzy"><button class="buddy" id="grizzy" type="button" aria-label="Grizzy"><img class="gear" src="${griz.img}.webp" alt="Grizzy dressed for ${hol?.art ? hol.name.replace(/^the /, "") : "the weather"}" width="98" height="121" decoding="async">${bday ? HAT : ""}</button><p><span class="label">Grizzy's ball report${walkDay === "tomorrow" ? " for tomorrow" : ""}</span><span class="balls" aria-label="${walk.balls} of 5 balls">${"🎾".repeat(walk.balls)}<span class="dim">${"🎾".repeat(5 - walk.balls)}</span></span>${esc(walk.line)}</p></div>` : ""}
     <div class="facts">
@@ -735,7 +732,6 @@ function render() {
 
   // Mia's spoken report, the sticker book, and tonight's sky
   const sky = renderSky(D, fc, hol);
-  miaReport = buildMiaReport({ c, label, today, hol, vis, party, tmrw, walk, walkDay, sky, wear: wearFor(gear, fc, D.now), spot: activeSpot() });
   if (fc.mode === "live" && !fc.updating) recordStickers({ gearImg, vis, party, griz, day: dayKey(D.now, fc.off) });
   renderStickers();
 
@@ -919,46 +915,6 @@ const BEAVER_FACTS = [
   "Beavers almost disappeared from North America because of the fur trade, but now they are back."
 ];
 let visitor = null;   // today's visiting animal, if any (set when the now card renders)
-let miaReport = "";   // what "Read it to Mia" says
-
-/* ---------- Mia's weather report, read out loud ---------- */
-function buildMiaReport({ c, label, today, hol, vis, party, tmrw, walk, walkDay, sky, wear, spot }) {
-  const hr = LT(Date.now(), forecast?.off ?? 0).getUTCHours();
-  const hello = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
-  const where = spot?.name ? ` in ${spot.name.replace(/,.*$/, "")}` : "";
-  const parts = [
-    `${hello}, Mia! Right now it's ${r0(c.temp)} degrees and ${label.toLowerCase()}${where}.`,
-    Math.abs(c.feels - c.temp) >= 5 ? `It feels more like ${r0(c.feels)}.` : "",
-    `The high today is ${r0(today.hi)} and the low is ${r0(today.lo)}.`,
-    `Beavy says to wear ${wear}`,
-    hol ? hol.line : "",
-    party ? party.line : vis ? vis.line : "",
-    !party && tmrw ? `Tomorrow, ${tmrw.name} is coming to visit.` : "",
-    walk ? `Grizzy's ball report${walkDay === "tomorrow" ? " for tomorrow" : ""}: ${walk.balls} out of 5 tennis balls. ${walk.line}` : "",
-    hr >= 16 && sky ? sky.spoken : "",
-    "That's the weather. Bye, Mia!",
-  ].filter(Boolean);
-  return parts.join(" ").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "").replace(/\s+/g, " ");
-}
-let voiceCache = null;
-function miaVoice() {
-  const all = speechSynthesis.getVoices();
-  if (!all.length) return null;
-  const en = all.filter(v => /^en[-_]US/i.test(v.lang));
-  return en.find(v => /samantha|ava|allison|zoe|google us english|aria|jenny/i.test(v.name)) || en.find(v => v.default) || en[0] || all[0];
-}
-document.addEventListener("click", e => {
-  const b = e.target.closest("#speak"); if (!b) return;
-  if (!("speechSynthesis" in window)) { b.textContent = "Reading out loud isn't available on this phone"; return; }
-  if (speechSynthesis.speaking) { speechSynthesis.cancel(); b.setAttribute("aria-pressed", "false"); b.textContent = "🔊 Read it to Mia"; return; }
-  const u = new SpeechSynthesisUtterance(miaReport);
-  const v = miaVoice(); if (v) u.voice = v;
-  u.rate = 0.95; u.pitch = 1.1;
-  u.onend = u.onerror = () => { b.setAttribute("aria-pressed", "false"); b.textContent = "🔊 Read it to Mia"; };
-  b.setAttribute("aria-pressed", "true"); b.textContent = "⏹ Stop";
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
-});
-if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => { voiceCache = null; };
 
 /* ---------- Mia's sticker book: every outfit she's seen, saved on this phone ---------- */
 const WEATHER_NAMES = { sunny: "Sunny", rainy: "Rainy", snowy: "Snowy", windy: "Windy", hot: "Hot", fall: "Fall", spring: "Spring", extreme: "Bitter cold" };
