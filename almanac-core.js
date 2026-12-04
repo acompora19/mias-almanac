@@ -299,15 +299,13 @@ function holidayFor(t, off) {
 }
 
 // ---------- the crew: Mia's other favorite animals stop by now and then ----------
-// Visits are picked from the date, so everyone sees the same visitor all day and it doesn't change on reload.
-// Every week has three visit days (all at least two days apart), never two days in a row. Gobble (the Turkey) always comes for Thanksgiving.
 // Each visitor has the weather outfits (sunny, rainy, snowy, windy) plus the holidays listed; other holidays get weather clothes.
 const CREW = {
   turkey: { name: "Gobble", line: "Gobble is visiting today! Gobble gobble!", fact: "Turkey", holidays: ["christmas", "thanksgiving", "halloween", "easter", "newyear"] },
   dolphin: { name: "the Dolphin", line: "The Dolphin swam over to visit today! Splash!", fact: "Dolphin", holidays: ["christmas", "thanksgiving", "halloween", "easter", "newyear"] },
   turtle: { name: "the Turtle", line: "The Turtle made it over to visit today. Slow and steady!", fact: "Turtle", holidays: ["christmas", "thanksgiving", "halloween", "easter", "newyear"] },
   porcupine: { name: "the Porcupine", line: "The Porcupine is visiting today! Careful with the hugs.", fact: "Porcupine", holidays: ["christmas", "halloween", "easter", "stpatrick", "valentine"] },
-  teddy: { name: "Teddy", line: "Teddy the beaver is visiting today! Two beavers, double the dam-building.", fact: "Beaver", holidays: ["christmas", "halloween", "easter", "stpatrick", "valentine"] },
+  teddy: { name: "Teddy", line: "Teddy the Beavy is visiting today! Two beavies, double the dam-building.", fact: "Beaver", holidays: ["christmas", "halloween", "easter", "stpatrick", "valentine"] },
   donkey: { name: "the Donkey", line: "The Donkey trotted over to visit today! Hee-haw!", fact: "Donkey", holidays: ["christmas", "halloween", "easter", "stpatrick", "valentine"] },
 };
 const CREW_OUTFIT = { sunny: "sunny", hot: "sunny", rainy: "rainy", snowy: "snowy", extreme: "snowy", windy: "windy", spring: "windy", fall: "windy" };
@@ -316,35 +314,15 @@ function dayHash(n, salt = 0) {
   x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d) >>> 0; x ^= x >>> 12; x = Math.imul(x, 0x297a2d39) >>> 0; x ^= x >>> 15;
   return x >>> 0;
 }
-function visitDay(n) {
-  const week = Math.floor(n / 7), d = ((n % 7) + 7) % 7;
-  const a = dayHash(week) % 7, b = (a + 2 + dayHash(week, 1) % 4) % 7;   // b is at least two days from a
-  const far = x => [a, b].every(y => Math.min(Math.abs(x - y), 7 - Math.abs(x - y)) >= 2);
-  const cands = [0, 1, 2, 3, 4, 5, 6].filter(far), c = cands.length ? cands[dayHash(week, 2) % cands.length] : -1;
-  return d === a ? 0 : d === b ? 1 : d === c ? 2 : -1;   // which visit of the week, or -1
-}
-// One-off visits on a set date (local date -> animal), on top of the regular schedule.
-const SPECIAL_VISITS = { "2026-10-27": "turtle" };
-// From Oct 27, 2026 the three visit in a fixed order: Turtle, then Gobble, then the Dolphin, round and round.
-const VISIT_ORDER = ["turtle", "turkey", "dolphin", "porcupine", "teddy", "donkey"];
-const ORDER_FROM = Math.floor(Date.UTC(2026, 9, 27) / DAY);   // day number of Oct 27, 2026
+// Someone visits every day. From Dec 4, 2026 the six take turns in a fixed order, round and round.
+// Gobble always comes for Thanksgiving, and SPECIAL_VISITS can pin an animal to a date (local date -> animal).
+const SPECIAL_VISITS = {};
+const VISIT_ORDER = ["teddy", "donkey", "turtle", "turkey", "dolphin", "porcupine"];
+const ORDER_FROM = Math.floor(Date.UTC(2026, 11, 4) / DAY);   // day number of Dec 4, 2026: Teddy's first day
 const dayStr = n => new Date(n * DAY).toISOString().slice(0, 10);
-function isVisitDay(n) {
-  if (SPECIAL_VISITS[dayStr(n)]) return true;
-  return visitDay(n) >= 0 && visitDay(n - 1) < 0 && !SPECIAL_VISITS[dayStr(n - 1)];   // never two days in a row
-}
 function visitorFor(t, off, gear, hol = null) {
-  const n = Math.floor((t + off * 1000) / DAY);
-  let key = null;
-  if (hol?.key === "thanksgiving" && hol.today) key = "turkey";
-  else {
-    if (!isVisitDay(n)) return null;
-    if (n >= ORDER_FROM) {
-      let i = 0;                                        // which visit this is since the order began
-      for (let d = ORDER_FROM; d < n; d++) if (isVisitDay(d)) i++;
-      key = VISIT_ORDER[i % VISIT_ORDER.length];
-    } else key = Object.keys(CREW).slice(0, 3)[(dayHash(Math.floor(n / 7), 5) + Math.max(0, visitDay(n))) % 3];   // the old way, for past dates
-  }
+  const n = Math.floor((t + off * 1000) / DAY), order = VISIT_ORDER.length;
+  const key = SPECIAL_VISITS[dayStr(n)] || (hol?.key === "thanksgiving" && hol.today ? "turkey" : VISIT_ORDER[(((n - ORDER_FROM) % order) + order) % order]);
   const c = CREW[key];
   const outfit = hol && c.holidays.includes(hol.key) ? hol.key : (CREW_OUTFIT[gear] || "windy");   // weather clothes on a holiday this one has no outfit for
   return { key, ...c, outfit, img: `crew-${key}-${outfit}`,
@@ -353,7 +331,7 @@ function visitorFor(t, off, gear, hol = null) {
 // The next visit in the coming week, for "the Turkey is coming on Wednesday!" on the page.
 const CREW_EMOJI = { turkey: "🦃", dolphin: "🐬", turtle: "🐢", porcupine: "🦔", teddy: "🦫", donkey: "🫏" };
 function nextVisit(t, off) {
-  for (let d = 1; d <= 7; d++) {
+  for (let d = 1; d <= 1; d++) {
     const tt = t + d * DAY, v = visitorFor(tt, off, "fall", holidayFor(tt, off));
     if (!v) continue;
     const weekday = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][LT(tt, off).getUTCDay()];
