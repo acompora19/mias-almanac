@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import {
   HOUR, DAY, LT, fmtClock, fmtHour, dayKey, dayName, r0, moon,
-  parseOpenMeteo, derive, fishDay, gearFor, wearFor, GEAR, holidayFor, visitorFor, ballReport, fishWhere,
+  parseOpenMeteo, derive, fishDay, gearFor, wearFor, GEAR, holidayFor, visitorFor, partyFor, ballReport, fishWhere,
 } from "../almanac-core.js";
 
 export const HOME = { name: "Canal Winchester, OH", lat: 39.8437, lon: -82.8046 };
@@ -124,7 +124,8 @@ export async function run({ fetchFn = fetch, now = Date.now(), state = {}, place
     else sky = pick("No rain in sight.", "Dry skies all day.", "No rain today. Good dam-building weather!");
     const todayHours = hours.filter(h => dayKey(h.t, off) === today);
     const gear = gearFor(c, off, todayHours);
-    const hol = holidayFor(now, off), firsts = firstsFor(todayHours), vis = visitorFor(now, off, gear, hol);
+    const hol = holidayFor(now, off), firsts = firstsFor(todayHours), vis = visitorFor(now, off, gear, hol), party = partyFor(now, off, gear, hol);
+    if (vis && party) vis.line = party.line;
     const walk = ballReport(todayHours, off, now);
     for (const f of firsts) state.firsts[f.key] = f.val;
     messages.push({
@@ -132,7 +133,7 @@ export async function run({ fetchFn = fetch, now = Date.now(), state = {}, place
         `Morning! Beavy checked the sky: high ${r0(d0.hi)}°`, `Up and at 'em! ${r0(c.temp)}° now, high ${r0(d0.hi)}°`),
       message: firsts.map(f => f.line + "\n\n").join("") + (vis ? vis.line + "\n\n" : "") + `${r0(c.temp)}° now. High ${r0(d0.hi)}°, low ${r0(d0.lo)}°. ${sky}` +
         (alerts.length ? ` ⚠️ ${alerts.map(a => a.event).join(", ")}.` : "") +
-        `\n\n${vis ? `Beavy and ${vis.name} say` : "Beavy says"} to wear ${wearFor(gear, fc, now)}` +
+        `\n\n${party ? "Beavy and the whole crew say" : vis ? `Beavy and ${vis.name} say` : "Beavy says"} to wear ${wearFor(gear, fc, now)}` +
         (walk ? `\n\nGrizzy's ball report: ${"🎾".repeat(walk.balls)} ${walk.line}` : "") + SIGN,
       priority: PRI.normal, tags: [EMOJI.morning],
       attach: `${APP_URL}notify/img/${vis ? vis.img : hol?.art ? `holiday-${hol.key}` : `gear-${gear}`}.jpg`, filename: `${vis ? vis.img : hol?.art ? `beavy-${hol.key}` : `beavy-${gear}`}.jpg`,
@@ -192,7 +193,8 @@ export async function run({ fetchFn = fetch, now = Date.now(), state = {}, place
     const gear = gearFor(morning, off, tHours);
     const tHol = holidayFor(morning.t, off), tFirsts = firstsFor(tHours), tVis = visitorFor(morning.t, off, gear, tHol);
     const tWalk = ballReport(tHours, off, tHours[0]?.t ?? now);
-    const extra = [tHol?.today ? `Tomorrow is ${tHol.name}!` : "", tVis ? `${tVis.name.replace(/^the /, "The ")} is coming to visit tomorrow!` : "", ...tFirsts.map(f => f.line.replace("It's", tHol?.today ? "It also looks like" : "Tomorrow looks like"))].filter(Boolean).join(" ");
+    const tParty = partyFor(morning.t, off, gear, tHol);
+    const extra = [tHol?.today ? `Tomorrow is ${tHol.name}!` : "", tParty ? "The whole crew is coming over tomorrow!" : tVis ? `${tVis.name.replace(/^the /, "The ")} is coming to visit tomorrow!` : "", ...tFirsts.map(f => f.line.replace("It's", tHol?.today ? "It also looks like" : "Tomorrow looks like"))].filter(Boolean).join(" ");
     const f = fishDay(d1, fc, now);
     const fishLine = f ? ` Fishing: ${f.rating} of 5 fish${f.rating >= 4 && f.windows.length ? `, best ${f.windows.map(w => `${ampm(w.start.t, off)}–${ampm(w.end.t + HOUR, off)}`).join(" and ")}` : ""}.` : "";
     messages.push({

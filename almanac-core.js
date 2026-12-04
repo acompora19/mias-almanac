@@ -328,6 +328,16 @@ function visitorFor(t, off, gear, hol = null) {
   return { key, ...c, outfit, img: `crew-${key}-${outfit}`,
     line: hol?.key === "thanksgiving" && hol.today ? "Gobble is visiting for Thanksgiving! Gobble gobble!" : c.line };
 }
+// On a holiday itself (not the Eve), the whole crew comes over. Returns the six dressed for it, or null.
+function partyFor(t, off, gear, hol = null) {
+  if (!hol?.today || /Eve$/.test(hol.name)) return null;
+  const guests = Object.keys(CREW).map(key => {
+    const c = CREW[key], outfit = c.holidays.includes(hol.key) ? hol.key : (CREW_OUTFIT[gear] || "windy");
+    return { key, ...c, outfit, img: `crew-${key}-${outfit}` };
+  });
+  const what = hol.name.replace(/^the /, "");
+  return { guests, holiday: hol, line: `Everyone came over for ${what}! ${hol.greet.match(/\S+$/)[0]}` };
+}
 // The next visit in the coming week, for "the Turkey is coming on Wednesday!" on the page.
 const CREW_EMOJI = { turkey: "🦃", dolphin: "🐬", turtle: "🐢", porcupine: "🦔", teddy: "🦫", donkey: "🫏" };
 function nextVisit(t, off) {
@@ -467,4 +477,4 @@ function fishWhere(F, fc) {
   return { local, pick, alts, tips: tips.slice(0, 3), cond };
 }
 
-export { fishWhere, grizzyFor, ballReport, CREW, visitorFor, nextVisit, holidayFor, HOLIDAY_ART, WEAR, wearFor, DAY, DN, FIRST_HR, GEAR, HOUR, LAST_HR, LT, VERDICT, clamp, compass, dayKey, dayName, derive, fishDay, fishHour, fmtClock, fmtHour, fmtIn, gearFor, moon, moonAlt, parseLocal, parseOpenMeteo, r0, solunar, sunTimes };
+export { partyFor, fishWhere, grizzyFor, ballReport, CREW, visitorFor, nextVisit, holidayFor, HOLIDAY_ART, WEAR, wearFor, DAY, DN, FIRST_HR, GEAR, HOUR, LAST_HR, LT, VERDICT, clamp, compass, dayKey, dayName, derive, fishDay, fishHour, fmtClock, fmtHour, fmtIn, gearFor, moon, moonAlt, parseLocal, parseOpenMeteo, r0, solunar, sunTimes };
