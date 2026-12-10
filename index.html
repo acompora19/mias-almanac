@@ -136,6 +136,11 @@ button{cursor:pointer}
 .party .guests{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 6px}
 .party .guests .buddy{width:70px}
 .grizzy{border-style:solid}
+.yardlink{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;margin:0 0 16px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--ink);text-decoration:none;min-height:56px}
+.yardlink>span:first-child{display:flex;flex-direction:column;gap:2px}
+.yardlink b{font:400 22px/1.1 var(--f-display)}
+.yardlink span span{font-size:14px;color:var(--muted)}
+.yardlink>span:last-child{font-size:24px;color:var(--accent)}
 .sky{display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.4}
 .sky p{margin:0;display:grid;grid-template-columns:24px 1fr;gap:6px;align-items:baseline}
 .sky .say{font-family:var(--f-display);font-style:italic;font-size:17px;color:var(--accent)}
@@ -310,6 +315,7 @@ footer{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:
   <p class="banner" id="banner" hidden></p>
 
   <section class="card nowcard" id="nowcard" aria-label="Current conditions"></section>
+  <a class="yardlink" href="yard.html"><span><b>Beavy's Yard</b><span>Live yard cam and snack time</span></span><span aria-hidden="true">→</span></a>
   <section class="card" id="stickercard" aria-label="Mia's sticker book" hidden></section>
   <section class="card" aria-label="Hourly forecast">
     <div class="card-h"><h2>The next 48 hours</h2><span class="label">temp · chance of precip</span></div>
