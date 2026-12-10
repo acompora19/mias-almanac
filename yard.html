@@ -34,8 +34,14 @@ h1{margin:0;font:400 clamp(30px,6vw,42px)/1.05 "IM Fell English",Georgia,serif;l
 .flash.on{animation:flash .5s ease-out}
 @keyframes flash{0%{opacity:.75}100%{opacity:0}}
 .crew{position:absolute;left:0;right:0;display:flex;justify-content:center;align-items:flex-end;gap:2%;pointer-events:none}
-.crew.row-front{bottom:3%}.crew.row-back{bottom:27%}
-.crew img{height:auto;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 6px 4px rgba(0,0,0,.3));transform-origin:50% 100%}
+.crew.row-front{bottom:3%}.crew.row-back{bottom:35%}
+.who{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px}
+.crew img{width:100%;height:auto;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 6px 4px rgba(0,0,0,.3));transform-origin:50% 100%}
+.meter{display:flex;gap:3px;padding:3px 6px;border-radius:999px;background:rgba(20,18,14,.55)}
+.meter span{width:9px;height:9px;border-radius:50%;border:1.5px solid #F2A08F}
+.meter span.on{background:#E8604C;border-color:#E8604C}
+.meter.full{background:rgba(46,106,95,.85)}
+.row-back .meter span{width:7px;height:7px}
 .crew img.drop{filter:drop-shadow(0 0 10px #FFE07A) drop-shadow(0 6px 4px rgba(0,0,0,.3))}
 .crew img.munch{animation:munch .55s ease-in-out}
 .crew img.nope{animation:nope .45s ease-in-out}
@@ -57,11 +63,8 @@ h2{margin:0;font:400 28px/1.1 "IM Fell English",Georgia,serif;white-space:nowrap
 .snack svg{width:40px;height:40px}
 .snack[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,var(--surface))}
 .ghost{position:fixed;z-index:9;width:56px;height:56px;pointer-events:none;transform:translate(-50%,-50%) rotate(-8deg);filter:drop-shadow(0 4px 4px rgba(0,0,0,.3))}
-.tummies{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-top:12px}
-.tum{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:14px}
-.pips{display:flex;gap:3px}.pips span{width:12px;height:12px;border-radius:50%;border:2px solid var(--warm)}.pips span.on{background:var(--warm)}
 .foot{margin-top:18px;font-size:13px;color:var(--muted)}
-@media (max-width:640px){.cam{aspect-ratio:4/5}.crew.row-back{bottom:33%}.snack-h{flex-direction:column;align-items:flex-start;gap:2px}}
+@media (max-width:640px){.cam{aspect-ratio:4/5}.crew.row-back{bottom:37%}.snack-h{flex-direction:column;align-items:flex-start;gap:2px}}
 @media (prefers-reduced-motion:reduce){.crew img.munch,.crew img.nope,.flash.on{animation:none}}
 </style>
 </head>
@@ -120,10 +123,9 @@ h2{margin:0;font:400 28px/1.1 "IM Fell English",Georgia,serif;white-space:nowrap
   </div>
   <p class="say" id="say"></p>
 
-  <div class="snack-h"><h2>Snack time</h2><p class="hint">Drag a snack onto someone, or tap a snack and then tap who gets it.</p></div>
+  <div class="snack-h"><h2>Snack time</h2><p class="hint">Drag a snack onto someone, or tap a snack and then tap who gets it. The dots under each one fill up as they eat.</p></div>
   <p class="reply" id="reply">Everybody's hungry. Who wants a snack?</p>
   <div class="tray" id="tray"></div>
-  <div class="tummies" id="tummies"></div>
   <p class="foot">Tummies reset every morning. The yard follows the live weather and the time of day.</p>
 </div>
 
@@ -218,7 +220,7 @@ function paint(fc) {
   for (const g of guests) eaters.push({ key: g.key, name: g.name.replace(/^the /, "the "), img: g.img });
   const narrow = matchMedia("(max-width:640px)").matches;
   const w = party ? { grizzy: narrow ? 26 : 16, beavy: narrow ? 31 : 19, guest: narrow ? 15 : 11 } : { grizzy: narrow ? 26 : 15, beavy: narrow ? 33 : 19, guest: narrow ? 26 : 15 };
-  const imgTag = e => `<img src="${e.img}.webp${ART}" data-key="${e.key}" alt="${e.name}" style="width:${w[e.key] ?? w.guest}%">`;
+  const imgTag = e => `<figure class="who" style="width:${w[e.key] ?? w.guest}%"><img src="${e.img}.webp${ART}" data-key="${e.key}" alt="${e.name}"><span class="meter" data-meter="${e.key}" aria-label="${e.name}'s tummy"></span></figure>`;
   if (party) { $("crewBack").innerHTML = guests.map(g => imgTag(eaters.find(e => e.key === g.key))).join(""); $("crewFront").innerHTML = eaters.slice(0, 2).map(imgTag).join(""); }
   else { $("crewBack").innerHTML = ""; $("crewFront").innerHTML = [eaters[0], eaters[1], ...eaters.slice(2)].map(imgTag).join(""); }
   $("tag").textContent = `Live from the yard · ${Math.round(c.temp)}° · ${night && wx === "sunny" ? "Clear" : LABEL[wx]} · ${fmtClock(D.now, off)}`;
@@ -284,7 +286,11 @@ const nameOf = k => eaters.find(e => e.key === k)?.name || k;
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 function renderTummies() {
   const t = tummy();
-  $("tummies").innerHTML = eaters.map(e => `<div class="tum"><span>${cap(e.name.replace(/^the /, ""))}</span><span class="pips">${Array.from({ length: 5 }, (_, i) => `<span class="${i < (t.full[e.key] || 0) ? "on" : ""}"></span>`).join("")}</span></div>`).join("");
+  document.querySelectorAll("[data-meter]").forEach(m => {
+    const n = t.full[m.dataset.meter] || 0;
+    m.innerHTML = Array.from({ length: 5 }, (_, i) => `<span class="${i < n ? "on" : ""}"></span>`).join("");
+    m.classList.toggle("full", n >= 5); m.setAttribute("aria-label", `${cap(nameOf(m.dataset.meter))}'s tummy: ${n} of 5`);
+  });
 }
 const heart = `<svg viewBox="0 0 24 24"><path d="M12 21 C5 15 2 11 2 7.5 C2 4.5 4.5 2.5 7 2.5 C9 2.5 11 4 12 6 C13 4 15 2.5 17 2.5 C19.5 2.5 22 4.5 22 7.5 C22 11 19 15 12 21Z" fill="#D9473A"/></svg>`;
 function feed(key, snack) {
