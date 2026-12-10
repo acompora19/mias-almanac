@@ -711,18 +711,18 @@ function render() {
     <div class="now">
       <div class="temp">${r0(c.temp)}<sup>°F</sup></div>
       <div class="cond">
-        <button class="buddy" id="buddy" type="button" aria-label="Beavy"><img class="gear" src="${gearImg}" alt="Mia's beaver dressed for ${hol?.art ? hol.name.replace(/^the /, "") : "the weather"}: ${gearName}" width="128" height="159" decoding="async">${bday ? HAT : ""}</button>
+        <button class="buddy" id="buddy" type="button" aria-label="Beavy"><img class="gear" src="${gearImg}${ART}" alt="Mia's beaver dressed for ${hol?.art ? hol.name.replace(/^the /, "") : "the weather"}: ${gearName}" width="128" height="159" decoding="async">${bday ? HAT : ""}</button>
         <span class="gear-tag">${gearName}</span>
         <strong>${icon(ic, 26)} ${label}</strong><span>Feels like ${r0(c.feels)}° · H ${r0(today.hi)}° L ${r0(today.lo)}°</span>
       </div>
     </div>
     ${hol ? `<p class="holiday">${esc(hol.line)}</p>` : ""}
     ${coming ? `<p class="holiday">${esc(coming.line)}</p>` : ""}
-    ${party ? `<div class="visit party"><p><span class="label">Visiting Beavy today: everyone!</span>${esc(party.line)}<span class="hint">Tap a friend for a fact.</span></p><div class="guests">${party.guests.map(g => `<button class="buddy visitor" type="button" data-key="${g.key}" aria-label="Tap ${esc(g.name)} for a ${esc(g.fact.toLowerCase())} fact"><img class="gear" src="${g.img}.webp" alt="${esc(g.fact)}, dressed for ${esc(party.holiday.name.replace(/^the /, ""))}" width="70" height="87" loading="lazy" decoding="async"></button>`).join("")}</div></div>` :
-    vis ? `<div class="visit"><button class="buddy visitor" id="visitor" data-key="${vis.key}" type="button" aria-label="Tap ${esc(vis.name)} for a ${esc(vis.fact.toLowerCase())} fact"><img class="gear" src="${vis.img}.webp" alt="${esc(vis.fact)} visiting, dressed for ${hol?.art ? hol.name.replace(/^the /, "") : "the weather"}" width="98" height="121" decoding="async"></button><p><span class="label">Visiting Beavy today</span>${esc(vis.line)}<span class="hint">Tap ${esc(vis.name)} for a fact. ${tmrw ? `Tomorrow: ${esc(tmrw.name)} ${tmrw.line.match(/\S+$/)[0]}` : ""}</span></p></div>` : ""}
+    ${party ? `<div class="visit party"><p><span class="label">Visiting Beavy today: everyone!</span>${esc(party.line)}<span class="hint">Tap a friend for a fact.</span></p><div class="guests">${party.guests.map(g => `<button class="buddy visitor" type="button" data-key="${g.key}" aria-label="Tap ${esc(g.name)} for a ${esc(g.fact.toLowerCase())} fact"><img class="gear" src="${g.img}.webp${ART}" alt="${esc(g.fact)}, dressed for ${esc(party.holiday.name.replace(/^the /, ""))}" width="70" height="87" loading="lazy" decoding="async"></button>`).join("")}</div></div>` :
+    vis ? `<div class="visit"><button class="buddy visitor" id="visitor" data-key="${vis.key}" type="button" aria-label="Tap ${esc(vis.name)} for a ${esc(vis.fact.toLowerCase())} fact"><img class="gear" src="${vis.img}.webp${ART}" alt="${esc(vis.fact)} visiting, dressed for ${hol?.art ? hol.name.replace(/^the /, "") : "the weather"}" width="98" height="121" decoding="async"></button><p><span class="label">Visiting Beavy today</span>${esc(vis.line)}<span class="hint">Tap ${esc(vis.name)} for a fact. ${tmrw ? `Tomorrow: ${esc(tmrw.name)} ${tmrw.line.match(/\S+$/)[0]}` : ""}</span></p></div>` : ""}
     <p class="wear"><span class="label">What should Mia wear?</span><span><b>${who} to wear</b> ${esc(wearFor(gear, fc, D.now))}</span></p>
     <p class="fact-bubble" id="factbubble" hidden></p>
-    ${walk ? `<div class="visit grizzy"><button class="buddy" id="grizzy" type="button" aria-label="Grizzy"><img class="gear" src="${griz.img}.webp" alt="Grizzy dressed for ${hol?.art ? hol.name.replace(/^the /, "") : "the weather"}" width="98" height="121" decoding="async">${bday ? HAT : ""}</button><p><span class="label">Grizzy's ball report${walkDay === "tomorrow" ? " for tomorrow" : ""}</span><span class="balls" aria-label="${walk.balls} of 5 balls">${"🎾".repeat(walk.balls)}<span class="dim">${"🎾".repeat(5 - walk.balls)}</span></span>${esc(walk.line)}</p></div>` : ""}
+    ${walk ? `<div class="visit grizzy"><button class="buddy" id="grizzy" type="button" aria-label="Grizzy"><img class="gear" src="${griz.img}.webp${ART}" alt="Grizzy dressed for ${hol?.art ? hol.name.replace(/^the /, "") : "the weather"}" width="98" height="121" decoding="async">${bday ? HAT : ""}</button><p><span class="label">Grizzy's ball report${walkDay === "tomorrow" ? " for tomorrow" : ""}</span><span class="balls" aria-label="${walk.balls} of 5 balls">${"🎾".repeat(walk.balls)}<span class="dim">${"🎾".repeat(5 - walk.balls)}</span></span>${esc(walk.line)}</p></div>` : ""}
     <div class="facts">
       <div class="fact"><span class="label">Wind</span><b>${compass(c.dir)} ${r0(c.wind)}</b><span class="hint">gusts ${r0(c.gust)} mph</span></div>
       <div class="fact"><span class="label">Barometer</span><b>${c.pres.toFixed(2)}</b><span class="hint">inHg ${D.trend[2]}</span></div>
@@ -915,11 +915,12 @@ const BEAVER_FACTS = [
   "Beavers almost disappeared from North America because of the fur trade, but now they are back."
 ];
 let visitor = null;   // today's visiting animal, if any (set when the now card renders)
+const ART = "?v=2";   // bump when any animal picture changes, so phones fetch the new one instead of a cached copy
 // If a picture comes through broken (a bad cached copy, a flaky connection), fetch it fresh once.
 document.addEventListener("error", e => {
   const img = e.target; if (!(img instanceof HTMLImageElement) || !img.classList.contains("gear") && !img.closest(".sticker")) return;
   if (img.dataset.retried) return; img.dataset.retried = "1";
-  img.src = img.src.split("?")[0] + "?fresh=" + Date.now();
+  img.src = img.src.split("?")[0] + ART + "&fresh=" + Date.now();
 }, true);
 
 /* ---------- Mia's sticker book: every outfit she's seen, saved on this phone ---------- */
@@ -955,7 +956,7 @@ function renderStickers() {
   el.innerHTML = `<details class="stickers"${open ? " open" : ""}><summary>Mia's sticker book <span class="label">${got} of ${total} collected</span></summary>
     <p class="hint">Every outfit Beavy, Grizzy and the crew wear while Mia's looking gets a sticker. Gray ones are still out there.</p>
     ${sets.map(s => `<h3>${esc(s.name)}${s.crew ? `<span class="met">${book.met[s.key] ? `met ${book.met[s.key]} time${book.met[s.key] === 1 ? "" : "s"}` : "not met yet"}</span>` : ""}</h3>
-      <div class="sticker-grid">${s.ids.map(([id, nm]) => { const n = book.seen[id] || 0; return `<div class="sticker${n ? "" : " unseen"}"><img src="${id}.webp" alt="${esc(s.name)}: ${esc(nm)}${n ? "" : " (not seen yet)"}" loading="lazy" decoding="async" width="64" height="79"><span>${esc(nm)}</span>${n > 1 ? `<span class="n">×${n}</span>` : ""}</div>`; }).join("")}</div>`).join("")}
+      <div class="sticker-grid">${s.ids.map(([id, nm]) => { const n = book.seen[id] || 0; return `<div class="sticker${n ? "" : " unseen"}"><img src="${id}.webp${ART}" alt="${esc(s.name)}: ${esc(nm)}${n ? "" : " (not seen yet)"}" loading="lazy" decoding="async" width="64" height="79"><span>${esc(nm)}</span>${n > 1 ? `<span class="n">×${n}</span>` : ""}</div>`; }).join("")}</div>`).join("")}
   </details>`;
 }
 
