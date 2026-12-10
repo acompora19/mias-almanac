@@ -64,6 +64,9 @@ h2{margin:0;font:400 28px/1.1 "IM Fell English",Georgia,serif;white-space:nowrap
 .snack[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,var(--surface))}
 .ghost{position:fixed;z-index:9;width:56px;height:56px;pointer-events:none;transform:translate(-50%,-50%) rotate(-8deg);filter:drop-shadow(0 4px 4px rgba(0,0,0,.3))}
 .foot{margin-top:18px;font-size:13px;color:var(--muted)}
+.reset{display:flex;justify-content:center;margin-top:12px}
+.reset button{min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:500 15px "Work Sans",sans-serif;cursor:pointer}
+.reset button:hover{border-color:var(--accent)}
 .cam.home{aspect-ratio:3/4;max-width:560px;margin:0 auto;background:#3a3a36}
 .cam.home .crew.row-back{bottom:36%}
 @media (max-width:640px){.cam{aspect-ratio:4/5}.crew.row-back{bottom:37%}.cam.home{aspect-ratio:3/4}.cam.home .crew.row-back{bottom:36%}.snack-h{flex-direction:column;align-items:flex-start;gap:2px}}
@@ -128,7 +131,8 @@ h2{margin:0;font:400 28px/1.1 "IM Fell English",Georgia,serif;white-space:nowrap
   <div class="snack-h"><h2>Snack time</h2><p class="hint">Drag a snack onto someone, or tap a snack and then tap who gets it. The dots under each one fill up as they eat.</p></div>
   <p class="reply" id="reply">Everybody's hungry. Who wants a snack?</p>
   <div class="tray" id="tray"></div>
-  <p class="foot">Tummies reset every morning. The yard follows the live weather and the time of day.</p>
+  <div class="reset"><button type="button" id="resetTummies">Everyone's hungry again</button></div>
+  <p class="foot">Tummies also reset on their own every morning. The yard follows the live weather and the time of day.</p>
 </div>
 
 <script type="module">
@@ -310,6 +314,12 @@ const STUFFED = { beavy: "Beavy is stuffed! He's heading to the lodge for a nap.
 const tummy = () => { const t = store.get("ct.tummy", null), day = S ? dayKey(S.now, S.off) : ""; return t && t.day === day ? t : { day, full: {} }; };
 const nameOf = k => eaters.find(e => e.key === k)?.name || k;
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+// start snack time over: empty every tummy
+$("resetTummies").addEventListener("click", () => {
+  store.set("ct.tummy", { day: S ? dayKey(S.now, S.off) : "", full: {} }); renderTummies();
+  $("reply").textContent = "Tummies are rumbling! Everybody's hungry again.";
+  document.querySelectorAll(".crew img").forEach(i => { i.classList.remove("munch"); void i.offsetWidth; i.classList.add("munch"); });
+});
 function renderTummies() {
   const t = tummy();
   document.querySelectorAll("[data-meter]").forEach(m => {
