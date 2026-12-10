@@ -64,7 +64,9 @@ h2{margin:0;font:400 28px/1.1 "IM Fell English",Georgia,serif;white-space:nowrap
 .snack[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,var(--surface))}
 .ghost{position:fixed;z-index:9;width:56px;height:56px;pointer-events:none;transform:translate(-50%,-50%) rotate(-8deg);filter:drop-shadow(0 4px 4px rgba(0,0,0,.3))}
 .foot{margin-top:18px;font-size:13px;color:var(--muted)}
-@media (max-width:640px){.cam{aspect-ratio:4/5}.crew.row-back{bottom:37%}.snack-h{flex-direction:column;align-items:flex-start;gap:2px}}
+.cam.home{aspect-ratio:3/4;max-width:560px;margin:0 auto;background:#3a3a36}
+.cam.home .crew.row-back{bottom:36%}
+@media (max-width:640px){.cam{aspect-ratio:4/5}.crew.row-back{bottom:37%}.cam.home{aspect-ratio:3/4}.cam.home .crew.row-back{bottom:36%}.snack-h{flex-direction:column;align-items:flex-start;gap:2px}}
 @media (prefers-reduced-motion:reduce){.crew img.munch,.crew img.nope,.flash.on{animation:none}}
 </style>
 </head>
@@ -133,8 +135,25 @@ h2{margin:0;font:400 28px/1.1 "IM Fell English",Georgia,serif;white-space:nowrap
 import { HOUR, DAY, LT, dayKey, parseOpenMeteo, derive, gearFor, wearFor, holidayFor, visitorFor, partyFor, grizzyFor, fmtClock, CREW } from "./almanac-core.js";
 
 const ART = "?v=2";   // keep in step with the main page's version tag
-// Tony's yard photo: shown only when the selected spot is home. Set photo to e.g. "yard.webp" once it's in the repo.
-const YARD = { photo: null, lat: 39.8437, lon: -82.8046, miles: 2 };
+// Tony's real backyard, one picture per kind of weather (yard-<scene>.webp). Shown only when the selected spot is home.
+const YARD = { photo: true, lat: 39.8437, lon: -82.8046, miles: 2 };
+// which backyard picture fits right now; "lit" means the picture already shows this time of day, so no tint on top
+function yardScene({ tm, wx, snowGround }) {
+  const dark = tm === "night", dusk = tm === "morning" || tm === "evening", clearish = ["sunny", "partly", "windy"].includes(wx);
+  if (dark) {
+    if (wx === "snowy" || snowGround) return { pic: "snownight", lit: true };
+    if (wx === "storm") return { pic: "storm", lit: true };
+    if (clearish) return { pic: "night", lit: true };
+    return { pic: { rainy: "rain", foggy: "fog", cloudy: "cloudy" }[wx] || "night", lit: false };   // no moon on a cloudy night
+  }
+  if (wx === "storm") return { pic: "storm", lit: true };
+  if (wx === "rainy") return { pic: "rain", lit: false };
+  if (wx === "snowy") return { pic: "snow", lit: false };
+  if (wx === "foggy") return { pic: "fog", lit: tm === "morning" };
+  if (snowGround) return { pic: clearish ? "aftersnow" : "snow", lit: false };
+  if (dusk && clearish) return { pic: "golden", lit: true };
+  return { pic: { sunny: "sunny", partly: "partly", cloudy: "cloudy", windy: "windy" }[wx] || "sunny", lit: false };
+}
 const DEFAULT_SPOTS = [{ id: "canal-winchester", name: "Canal Winchester, OH", lat: 39.8437, lon: -82.8046 }, { id: "columbus", name: "Columbus, OH", lat: 39.9612, lon: -82.9988 }];
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -205,9 +224,16 @@ function paint(fc) {
   // Tony's photo when we're home
   const home = YARD.photo && milesBetween(spot, YARD) <= YARD.miles;
   $("photo").hidden = !home; $("drawn").style.display = home ? "none" : "";
-  if (home) { $("photo").src = YARD.photo; for (const id of ["sun", "sunGlow", "moon", "stars", "clouds"]) $(id).style.display = "none"; }
-  const tint = { morning: "rgba(255,170,90,.16)", day: "rgba(0,0,0,0)", evening: "rgba(120,70,110,.24)", night: "rgba(10,20,50,.55)" }[tm];
-  $("tint").style.background = home ? `linear-gradient(${tint},${tint})${overcast ? ",linear-gradient(rgba(120,130,140,.25),rgba(120,130,140,.25))" : ""}` : "transparent";
+  $("cam").classList.toggle("home", !!home);
+  let lit = true;
+  if (home) {
+    const sc = yardScene(S); lit = sc.lit;
+    const src = `yard-${sc.pic}.webp${ART}`; if ($("photo").getAttribute("src") !== src) $("photo").src = src;
+    for (const id of ["sun", "sunGlow", "moon", "stars", "clouds"]) $(id).style.display = "none";
+  }
+  // the picture shows daytime (or the wrong light), so shade it to match the clock
+  const tint = { morning: "rgba(255,170,90,.18)", day: "rgba(0,0,0,0)", evening: "rgba(120,70,110,.28)", night: "rgba(8,16,40,.62)" }[tm];
+  $("tint").style.background = home && !lit ? `linear-gradient(${tint},${tint})` : "transparent";
 
   // the crew, dressed exactly like the main page
   const today = fc.hours.filter(h => dayKey(h.t, off) === dayKey(c.t, off));
@@ -218,7 +244,7 @@ function paint(fc) {
   eaters = [{ key: "grizzy", name: "Grizzy", img: griz.img }, { key: "beavy", name: "Beavy", img: beavyImg }];
   const guests = party ? party.guests : vis ? [vis] : [];
   for (const g of guests) eaters.push({ key: g.key, name: g.name.replace(/^the /, "the "), img: g.img });
-  const narrow = matchMedia("(max-width:640px)").matches;
+  const narrow = home || matchMedia("(max-width:640px)").matches;
   const w = party ? { grizzy: narrow ? 26 : 16, beavy: narrow ? 31 : 19, guest: narrow ? 15 : 11 } : { grizzy: narrow ? 26 : 15, beavy: narrow ? 33 : 19, guest: narrow ? 26 : 15 };
   const imgTag = e => `<figure class="who" style="width:${w[e.key] ?? w.guest}%"><img src="${e.img}.webp${ART}" data-key="${e.key}" alt="${e.name}"><span class="meter" data-meter="${e.key}" aria-label="${e.name}'s tummy"></span></figure>`;
   if (party) { $("crewBack").innerHTML = guests.map(g => imgTag(eaters.find(e => e.key === g.key))).join(""); $("crewFront").innerHTML = eaters.slice(0, 2).map(imgTag).join(""); }
