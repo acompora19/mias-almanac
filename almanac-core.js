@@ -306,7 +306,7 @@ const CREW = {
   dolphin: { name: "the Dolphin", line: "The Dolphin swam over to visit today! Splash!", fact: "Dolphin", holidays: ["christmas", "thanksgiving", "halloween", "easter", "newyear"] },
   turtle: { name: "the Turtle", line: "The Turtle made it over to visit today. Slow and steady!", fact: "Turtle", holidays: ["christmas", "thanksgiving", "halloween", "easter", "newyear"] },
   porcupine: { name: "the Porcupine", line: "The Porcupine is visiting today! Careful with the hugs.", fact: "Porcupine", holidays: ["christmas", "thanksgiving", "halloween", "easter", "july4", "stpatrick", "valentine", "newyear"] },
-  teddy: { name: "Teddy Beavy", line: "Teddy Beavy is visiting today! Two beavies, double the dam-building.", fact: "Beaver", holidays: ["christmas", "halloween", "easter", "stpatrick", "valentine"] },
+  teddy: { name: "Teddy Beavy", line: "Teddy Beavy is visiting today! Two beavies, double the dam-building.", fact: "Beaver", holidays: ["christmas", "thanksgiving", "halloween", "easter", "july4", "stpatrick", "valentine", "newyear"] },
   donkey: { name: "Nee Haw", line: "Nee Haw the donkey trotted over to visit today! Hee-haw!", fact: "Donkey", holidays: ["christmas", "thanksgiving", "halloween", "easter", "july4", "stpatrick", "valentine", "newyear"] },
 };
 const CREW_OUTFIT = { sunny: "sunny", hot: "sunny", rainy: "rainy", snowy: "snowy", extreme: "snowy", windy: "windy", spring: "windy", fall: "windy" };
