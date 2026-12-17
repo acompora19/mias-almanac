@@ -921,7 +921,7 @@ const BEAVER_FACTS = [
   "Beavers almost disappeared from North America because of the fur trade, but now they are back."
 ];
 let visitor = null;   // today's visiting animal, if any (set when the now card renders)
-const ART = "?v=2";   // bump when any animal picture changes, so phones fetch the new one instead of a cached copy
+const ART = "?v=3";   // bump when any animal picture changes, so phones fetch the new one instead of a cached copy
 // If a picture comes through broken (a bad cached copy, a flaky connection), fetch it fresh once.
 document.addEventListener("error", e => {
   const img = e.target; if (!(img instanceof HTMLImageElement) || !img.classList.contains("gear") && !img.closest(".sticker")) return;

@@ -395,7 +395,7 @@ function ballReport(dayHours, off, now) {
   else if (cur.temp >= 82) line = "Hot right now. Wait for the evening, and bring his water bowl.";
   else if (hot >= 82) line = "Hot this afternoon, so throw early or after dinner. Bring water.";
   else if ((cur.feels ?? cur.temp) <= 20) line = "Bitter cold out there. A few quick throws, then back inside.";
-  else if ((cur.feels ?? cur.temp) <= 32) line = "Cold out. A short game, then wipe his balls." + (best.start.t > cur.t + HOUR ? ` Warmer from ${fmtHour(best.start.t, off).replace("a", " AM").replace("p", " PM")}.` : "");
+  else if ((cur.feels ?? cur.temp) <= 32) line = "Cold out. A short game, then warm paws inside." + (best.start.t > cur.t + HOUR ? ` Warmer from ${fmtHour(best.start.t, off).replace("a", " AM").replace("p", " PM")}.` : "");
   else if (cold <= 32) line = "It gets cold later, so play earlier.";
   else if (gust >= 30) line = "Windy today. The ball won't go where you throw it!";
   else line = allGreat ? "Perfect ball weather all day!" : "Good ball weather.";
