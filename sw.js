@@ -1,5 +1,5 @@
 // Mia's Almanac service worker: caches the app so it opens with no signal. The last forecast is kept by the page itself.
-const VERSION = "ma-v55";
+const VERSION = "ma-v56";
 // All of Tony's apps share acompora19.github.io, so they share one cache list. Only clear this app's own old copies.
 const PREFIX = "ma-";
 const SHELL = ["./", "index.html", "almanac-core.js", "beaver-portrait.png", "icon-64.png", "icon-180.png", "icon-512.png", "manifest.json"];

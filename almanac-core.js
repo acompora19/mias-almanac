@@ -207,7 +207,7 @@ function fishDay(d, fc, now) {
   else reasons.push(["n", "Calm, glassy water. Fish can spook, so low light is your friend."]);
   const maj = sol.majors.filter(e => { const hr = (e.t - midnight) / HOUR; return hr >= FIRST_HR && hr <= LAST_HR + 1; });
   if (maj.length) reasons.push(["g", `Moon ${maj[0].kind} at ${fmtClock(maj[0].t, off)}, a major solunar period.`]);
-  if (mphase) reasons.push(["g", `${m.name} week. Solunar periods tend to run stronger.`]);
+  if (mphase) reasons.push(["g", `${m.illum > 0.5 ? "Full" : "New"} moon week. Solunar periods tend to run stronger.`]);
   if (sun) reasons.push(["n", `Low light: sunrise ${fmtClock(sun.rise, off)}, sunset ${fmtClock(sun.set, off)}.`]);
   return { midnight, score, rating, windows, reasons, hrs, sol, sun };
 }

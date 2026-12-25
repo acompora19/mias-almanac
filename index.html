@@ -79,7 +79,11 @@ button{cursor:pointer}
 .mode.live{color:var(--good);border-color:var(--good)}
 
 /* spots */
-.spots{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.spotbar{display:flex;gap:8px;align-items:flex-start;min-width:0}
+.spotbar>.chip{flex:none}
+.spots{flex:1 1 auto;min-width:0;position:relative;display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;--fl:#000;--fr:#000;
+  -webkit-mask-image:linear-gradient(to right,var(--fl),#000 26px,#000 calc(100% - 26px),var(--fr));mask-image:linear-gradient(to right,var(--fl),#000 26px,#000 calc(100% - 26px),var(--fr))}
+.spots.more-l{--fl:transparent}.spots.more-r{--fr:transparent}
 .spots::-webkit-scrollbar{display:none}
 .chip{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);
   border-radius:3px;padding:7px 12px;font-size:14px;font-weight:500;white-space:nowrap}
@@ -96,6 +100,11 @@ button{cursor:pointer}
 .results button{text-align:left;border:0;background:var(--bg);border-radius:3px;padding:8px 10px}
 .hint{font-size:13px;color:var(--muted);margin:0}
 .banner{font-size:13px;color:var(--muted);border-left:3px solid var(--line);padding:2px 0 2px 10px;margin:0}
+.banner button{border:0;background:none;padding:0 0 0 6px;font:inherit;font-weight:600;color:var(--accent);text-decoration:underline}
+#nodata{align-items:flex-start}
+#nodata h2{margin:0;font:400 26px/1.15 var(--f-display)}
+#nodata p{margin:0;color:var(--muted)}
+body.nodata .wrap>section,body.nodata .yardlink,body.nodata #alerts{display:none!important}
 
 /* plates (cards): double rule like an almanac engraving */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:18px;display:flex;flex-direction:column;gap:12px;min-width:0;
@@ -307,12 +316,13 @@ footer{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:
     <div class="sub"><span class="where" id="where">—</span><span class="mode" id="mode">sample</span></div>
   </header>
 
-  <nav class="spots" id="spots" aria-label="Saved spots"></nav>
+  <div class="spotbar" id="spotbar"><nav class="spots" id="spots" aria-label="Saved spots"></nav><button class="chip ghost" id="addbtn" type="button" aria-label="Add a spot">+ Add</button></div>
   <div id="addform" hidden></div>
 
   <p class="daily" id="daily"><span class="label">Beaver fact of the day</span><span id="dailyfact"></span></p>
 
   <p class="banner" id="banner" hidden></p>
+  <div class="card" id="nodata" hidden></div>
 
   <section class="card nowcard" id="nowcard" aria-label="Current conditions"></section>
   <a class="yardlink" href="yard.html"><span><b>Beavy's Yard</b><span>Live yard cam and snack time</span></span><span aria-hidden="true">→</span></a>
@@ -615,17 +625,31 @@ async function liveForecast(spot) {
   return fc;
 }
 
+// An in-chat preview has no network, so made-up sample weather is fine there. On the real site a spot with nothing to show says so instead.
+const DEMO = !/^https?:$/.test(location.protocol);
+// what to draw the moment a spot is picked: its saved forecast if there is a recent one, otherwise a "getting it" card
+function firstFrame(spot) {
+  const saved = store.get("ct.fc." + spot.id, null);
+  return saved && saved.mode === "live" && Date.now() - saved.updated < 2 * DAY
+    ? { ...saved, updating: true, afdLoading: false }
+    : { ...sampleForecast(spot), updating: true, nodata: !DEMO };
+}
 async function loadForecast(spot) {
   const my = ++loadToken;
   let fc = null;
-  try { fc = await liveForecast(spot); liveOK = true; store.set("ct.fc." + spot.id, fc); }
-  catch (e) {
+  // one slow answer shouldn't count as "no weather": try up to three times before giving up (once if the phone says it's offline)
+  for (const wait of [0, 1200, 3000]) {
+    if (wait) { if (navigator.onLine === false) break; await new Promise(r => setTimeout(r, wait)); if (my !== loadToken) return; }
+    try { fc = await liveForecast(spot); break; } catch (e) {}
+  }
+  if (my !== loadToken) return;
+  if (fc) { liveOK = true; store.set("ct.fc." + spot.id, fc); }
+  else {
     liveOK = false;
     const saved = store.get("ct.fc." + spot.id, null);
     if (saved && Date.now() - saved.updated < 3 * DAY) fc = { ...saved, cached: true };
   }
-  if (!fc) fc = sampleForecast(spot);
-  if (my !== loadToken) return;
+  if (!fc) fc = { ...sampleForecast(spot), nodata: !DEMO };
   forecast = fc;
   render();
   if (fc.mode === "live" && !fc.cached) { nwsExtras(fc, spot); radarWhenVisible(spot); syncLog(fc, spot); } else radarPlaceholder();
@@ -646,7 +670,11 @@ function radarWhenVisible(spot) {
 
 function agoText(t) { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; }
 setInterval(() => { if (document.visibilityState === "visible" && forecast && Date.now() - forecast.updated > 20 * 60000) loadForecast(activeSpot()); }, 60000);
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && forecast && Date.now() - forecast.updated > 10 * 60000) loadForecast(activeSpot()); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && forecast && (liveOK === false || Date.now() - forecast.updated > 10 * 60000)) loadForecast(activeSpot()); });
+// signal came back, or someone tapped "Try again"
+function retryForecast() { if (forecast) { forecast = { ...forecast, updating: true }; render(); } loadForecast(activeSpot()); }
+addEventListener("online", () => { if (liveOK === false) retryForecast(); });
+document.addEventListener("click", e => { if (e.target.closest("[data-retry]")) retryForecast(); });
 
 /* ---------- derived ---------- */
 /* ---------- render ---------- */
@@ -663,10 +691,25 @@ function renderSpots() {
     }
     return `<button class="chip" aria-pressed="${s.id === act.id}" data-spot="${esc(s.id)}">${esc(s.name)}</button>`;
   }).join("") +
-    `<button class="chip ghost" id="addbtn" type="button">+ Add spot</button>` +
     (spots.length ? `<button class="chip ghost" id="editbtn" type="button">${editMode ? "Done" : "Edit"}</button>` : "");
   $("where").textContent = act.name;
+  // bring the chosen spot into view when it changes (not on every redraw, so it never fights a finger)
+  if (shownActive !== act.id) {
+    shownActive = act.id;
+    const chip = el.querySelector('[aria-pressed="true"]');
+    if (chip) el.scrollLeft = chip.offsetLeft - (el.clientWidth - chip.offsetWidth) / 2;
+  }
+  spotFades();
 }
+// fade an edge of the spots row whenever there is more to slide to on that side
+let shownActive = null;
+function spotFades() {
+  const el = $("spots"), max = el.scrollWidth - el.clientWidth;
+  el.classList.toggle("more-l", el.scrollLeft > 4);
+  el.classList.toggle("more-r", el.scrollLeft < max - 4);
+}
+$("spots").addEventListener("scroll", spotFades, { passive: true });
+addEventListener("resize", spotFades);
 
 function render() {
   renderSpots();
@@ -674,13 +717,23 @@ function render() {
   const D = derive(fc), c = D.cur, off = fc.off;
 
   const modeEl = $("mode");
-  modeEl.textContent = fc.updating ? "updating…" : fc.cached ? "offline" : fc.mode === "live" ? "live" : "sample data";
+  const nd = !!fc.nodata;   // nothing real to show for this spot: say so, and keep the made-up sample cards out of sight
+  modeEl.textContent = fc.updating ? "updating…" : nd ? "no connection" : fc.cached ? "offline" : fc.mode === "live" ? "live" : "sample data";
   modeEl.className = "mode" + (fc.mode === "live" && !fc.cached ? " live" : "");
   const banner = $("banner");
-  banner.hidden = fc.updating || (fc.mode === "live" && !fc.cached);
-  banner.textContent = fc.cached
-    ? `No connection right now. Showing the forecast saved ${agoText(fc.updated)}.`
-    : "Couldn't reach the weather services, so this is a sample forecast, not real data. Reopen the app to try again.";
+  banner.hidden = nd || fc.updating || (fc.mode === "live" && !fc.cached);
+  banner.innerHTML = fc.cached
+    ? `No connection right now. Showing the forecast saved ${agoText(fc.updated)}. <button type="button" data-retry>Try again</button>`
+    : "Couldn't reach the weather services, so this is a sample forecast, not real data.";
+  document.body.classList.toggle("nodata", nd);
+  const ndEl = $("nodata"), ndKey = nd ? (fc.updating ? "u" : "f") + activeSpot().id : "";
+  ndEl.hidden = !nd;
+  if (ndEl.dataset.k !== ndKey) {
+    ndEl.dataset.k = ndKey;
+    ndEl.innerHTML = !nd ? "" : fc.updating
+      ? `<h2>Getting the forecast…</h2><p>Looking up the weather for ${esc(activeSpot().name)}.</p>`
+      : `<h2>Can't reach the weather right now</h2><p>There's no saved forecast for ${esc(activeSpot().name)} yet, so there is nothing to show. Check your signal, then try again.</p><button class="btn" type="button" data-retry>Try again</button>`;
+  }
 
   // alerts
   $("alerts").innerHTML = fc.alerts.map(a => {
@@ -757,7 +810,7 @@ function render() {
     : (fc.mode === "live" && fc.nws) ? `<p class="hint" style="margin-top:8px">Open to read the latest notes from the National Weather Service.</p>`
     : `<p class="hint" style="margin-top:8px">Forecaster discussions come from the National Weather Service, so they're only available for US spots.</p>`;
 
-  $("updated").textContent = fc.updating ? "Getting the latest forecast…" : `Updated ${fmtClock(fc.updated, off)}${fc.mode === "sample" ? " · sample data" : ""}`;
+  $("updated").textContent = fc.updating ? "Getting the latest forecast…" : nd ? "No forecast yet" : `Updated ${fmtClock(fc.updated, off)}${fc.mode === "sample" ? " · sample data" : ""}`;
 }
 
 function renderSnow(D, off) {
@@ -861,7 +914,7 @@ function renderOut(D, fc) {
   </svg>`;
   const tips = { down: "Falling pressure usually means weather is on the way.", up: "Rising pressure usually means clearing and settling weather.", flat: "Steady pressure: no big changes coming soon." };
   const sun = fc.suns.find(s => s && s.set > D.now) || fc.suns[0];
-  const m = moon(D.now);
+  const m = moon(tonightStartOf(D.now, off) + 1.5 * HOUR);
   const daylen = sun ? (sun.set - sun.rise) / HOUR : 0;
   const todayGust = Math.max(...D.next48.slice(0, 24).map(h => h.gust));
   $("out").innerHTML = `
@@ -877,7 +930,7 @@ function renderOut(D, fc) {
       <p class="tip">${Math.floor(daylen)} h ${r0((daylen % 1) * 60)} m of daylight</p>
     </div>
     <div>
-      <span class="label">Moon</span>
+      <span class="label">Moon tonight</span>
       <div class="mini">${moonSVG(m, 13)}<div><b>${m.name}</b><br><span class="hint">${r0(m.illum * 100)}% lit</span></div></div>
       <p class="tip">${m.waxing ? `Full moon in ${Math.max(1, r0(m.toFull))} days` : `New moon in ${Math.max(1, r0(m.toNew))} days`}</p>
     </div>
@@ -968,12 +1021,13 @@ function renderStickers() {
 
 /* ---------- Tonight's sky: moon, clouds, meteor showers, and the Space Station ---------- */
 let skyMod = null, skyKey = "";
+// "tonight" is this evening until 2 AM; after 2 AM it means the coming evening. Both moon readouts use the moon at 9:30 that night, so they agree.
+function tonightStartOf(now, off) { const local = LT(now, off), hr = local.getUTCHours(); return now - hr * HOUR - local.getUTCMinutes() * 60000 + (hr < 2 ? -DAY : 0) + 20 * HOUR; }
 function renderSky(D, fc, hol) {
   const el = $("skycard"); if (!el) return null;
   const off = fc.off, now = D.now, local = LT(now, off);
   const hr = local.getUTCHours();
-  // "tonight" is this evening until 2 AM; after 2 AM it means the coming evening
-  const tonightStart = now - hr * HOUR - local.getUTCMinutes() * 60000 + (hr < 2 ? -DAY : 0) + 20 * HOUR;
+  const tonightStart = tonightStartOf(now, off);
   const evening = fc.hours.filter(h => h.t >= tonightStart && h.t < tonightStart + 4 * HOUR);
   const clouds = evening.filter(h => h.cloud != null).map(h => h.cloud);
   const cloud = clouds.length ? clouds.reduce((a, b) => a + b, 0) / clouds.length : null;
@@ -1450,10 +1504,11 @@ async function removeSpot(id) {
 function showBanner(t) { const b = $("banner"); b.hidden = false; b.textContent = t; }
 function selectSpot(id) {
   activeId = id; store.set("ct.active", id);
-  renderSpots();
+  forecast = firstFrame(activeSpot());   // this spot's saved forecast (or a "getting it" card), never the last spot's weather under the new name
+  render();
   loadForecast(activeSpot());
 }
-$("spots").addEventListener("click", e => {
+$("spotbar").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.id === "addbtn") { $("addform").hidden ? openAdd() : closeAdd(); return; }
   if (b.id === "editbtn") { editMode = !editMode; confirmId = null; renderSpots(); return; }
@@ -1472,12 +1527,7 @@ function applySpots(list) {
 // first frame: last saved forecast (or a sample) so the page is never blank, then fetch live data
 spots = store.get("ct.spots", []);
 if (!spots.length) spots = DEFAULT_SPOTS.map(d => ({ ...d }));   // first visit: start on the home spot, not a placeholder
-{
-  const saved = store.get("ct.fc." + activeSpot().id, null);
-  forecast = saved && saved.mode === "live" && Date.now() - saved.updated < 2 * DAY
-    ? { ...saved, updating: true, afdLoading: false }
-    : { ...sampleForecast(activeSpot()), updating: true };
-}
+forecast = firstFrame(activeSpot());
 render(); radarPlaceholder();
 loadForecast(activeSpot());
 // "See radar" button in a notification opens the app at #radar

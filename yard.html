@@ -41,7 +41,7 @@ h1{margin:0;font:400 clamp(30px,6vw,42px)/1.05 "IM Fell English",Georgia,serif;l
 .meter span{width:9px;height:9px;border-radius:50%;border:1.5px solid #F2A08F}
 .meter span.on{background:#E8604C;border-color:#E8604C}
 .meter.full{background:rgba(46,106,95,.85)}
-.row-back .meter span{width:7px;height:7px}
+.row-back .meter{gap:2px;padding:2px 4px}.row-back .meter span{width:6px;height:6px;border-width:1px}
 .crew img.drop{filter:drop-shadow(0 0 10px #FFE07A) drop-shadow(0 6px 4px rgba(0,0,0,.3))}
 .crew img.munch{animation:munch .55s ease-in-out}
 .crew img.nope{animation:nope .45s ease-in-out}
@@ -96,7 +96,7 @@ h2{margin:0;font:400 28px/1.1 "IM Fell English",Georgia,serif;white-space:nowrap
       <g id="drawn">
         <path id="hillFar" d="M0 560 Q300 470 620 530 T1200 500 T1600 520 V900 H0Z" fill="#9DBB8C"/>
         <path id="hillNear" d="M0 640 Q400 580 820 620 T1600 600 V900 H0Z" fill="#7FA96A"/>
-        <g transform="translate(180 420)">
+        <g id="house" transform="translate(180 420)">
           <rect x="0" y="120" width="560" height="200" fill="#C9B79A"/>
           <path d="M-30 128 L280 0 L590 128Z" fill="#5B4A3D"/>
           <path d="M280 0 L590 128 L540 128 L280 22Z" fill="#000" opacity=".15"/>
@@ -265,8 +265,12 @@ function paint(fc) {
   eaters = [{ key: "grizzy", name: "Grizzy", img: griz.img }, { key: "beavy", name: "Beavy", img: beavyImg }];
   const guests = party ? party.guests : vis ? [vis] : [];
   for (const g of guests) eaters.push({ key: g.key, name: g.name.replace(/^the /, "the "), img: g.img });
-  const narrow = home || matchMedia("(max-width:640px)").matches;
-  const w = party ? { grizzy: narrow ? 26 : 16, beavy: narrow ? 31 : 19, guest: narrow ? 15 : 11 } : { grizzy: narrow ? 26 : 15, beavy: narrow ? 33 : 19, guest: narrow ? 26 : 15 };
+  const phone = matchMedia("(max-width:640px)").matches, narrow = home || phone;
+  // drawn yard with the whole crew over: the back row stands on the hill, so the house steps out of the picture (it put them on the roof),
+  // and a phone looks toward the hill and the tree instead of the middle
+  $("house").style.display = party ? "none" : "";
+  $("scene").setAttribute("preserveAspectRatio", !home && party && phone ? "xMaxYMax slice" : "xMidYMax slice");
+  const w = party ? { grizzy: narrow ? 26 : 16, beavy: narrow ? 31 : 19, guest: narrow ? 13.5 : 11 } : { grizzy: narrow ? 26 : 15, beavy: narrow ? 33 : 19, guest: narrow ? 26 : 15 };
   const imgTag = e => `<figure class="who" style="width:${w[e.key] ?? w.guest}%"><img src="${e.img}.webp${ART}" data-key="${e.key}" alt="${e.name}"><span class="meter" data-meter="${e.key}" aria-label="${e.name}'s tummy"></span></figure>`;
   if (party) { $("crewBack").innerHTML = guests.map(g => imgTag(eaters.find(e => e.key === g.key))).join(""); $("crewFront").innerHTML = eaters.slice(0, 2).map(imgTag).join(""); }
   else { $("crewBack").innerHTML = ""; $("crewFront").innerHTML = [eaters[0], eaters[1], ...eaters.slice(2)].map(imgTag).join(""); }
