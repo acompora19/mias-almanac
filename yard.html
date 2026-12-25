@@ -23,7 +23,7 @@
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Work Sans","Segoe UI",system-ui,sans-serif}
 .wrap{max-width:980px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 14px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 32px) max(16px,env(safe-area-inset-left,0px))}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
-.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);text-decoration:none;font-weight:500}
+.back{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);text-decoration:none;font-weight:500}
 h1{margin:0;font:400 clamp(30px,6vw,42px)/1.05 "IM Fell English",Georgia,serif;letter-spacing:-.01em}
 .where{font-size:14px;color:var(--muted)}
 .cam{position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:#86B4D4;border:1px solid var(--line);touch-action:manipulation}
@@ -184,13 +184,20 @@ const spot = spots.find(s => s.id === store.get("ct.active", null)) || spots[0];
 async function getForecast() {
   const saved = store.get("ct.fc." + spot.id, null);
   if (saved?.hours?.length && Date.now() - saved.updated < 90 * 60000) return saved;
-  try {
-    const hv = "temperature_2m,apparent_temperature,precipitation_probability,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,surface_pressure,uv_index,is_day,cloud_cover";
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${spot.lat}&longitude=${spot.lon}&hourly=${hv}&daily=sunrise,sunset&forecast_days=3&past_days=1&timezone=auto&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch`);
-    if (!r.ok) throw new Error(r.status);
-    const { off, hours, suns } = parseOpenMeteo(await r.json());
-    return { mode: "live", lat: spot.lat, lon: spot.lon, off, hours, suns, updated: Date.now() };
-  } catch { return saved?.hours?.length && Date.now() - saved.updated < 3 * DAY ? saved : null; }
+  const hv = "temperature_2m,apparent_temperature,precipitation_probability,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,surface_pressure,uv_index,is_day,cloud_cover";
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${spot.lat}&longitude=${spot.lon}&hourly=${hv}&daily=sunrise,sunset&forecast_days=3&past_days=1&timezone=auto&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch`;
+  // give up on a hung request after 9 seconds, and ask twice before calling it unreachable
+  for (const wait of [0, 1500]) {
+    if (wait) { if (navigator.onLine === false) break; await new Promise(r => setTimeout(r, wait)); }
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 9000);
+    try {
+      const r = await fetch(url, { signal: ctl.signal });
+      if (!r.ok) throw new Error(r.status);
+      const { off, hours, suns } = parseOpenMeteo(await r.json());
+      return { mode: "live", lat: spot.lat, lon: spot.lon, off, hours, suns, updated: Date.now() };
+    } catch {} finally { clearTimeout(to); }
+  }
+  return saved?.hours?.length && Date.now() - saved.updated < 3 * DAY ? saved : null;
 }
 
 // ---------- reading the sky ----------
@@ -221,6 +228,15 @@ $("fence").innerHTML = Array.from({ length: 34 }, (_, i) => `<rect x="${i * 48 -
 $("stars").innerHTML = Array.from({ length: 70 }, () => `<circle cx="${rnd() * 1600}" cy="${rnd() * 420}" r="${1 + rnd() * 2.2}" opacity="${.5 + rnd() * .5}"/>`).join("");
 $("clouds").innerHTML = [[260, 140, 1], [720, 90, .8], [1080, 200, 1.1], [1460, 110, .9], [520, 250, .7]].map(([x, y, k]) => `<use href="#cloud" transform="translate(${x} ${y}) scale(${k})"/>`).join("");
 
+// before the weather arrives: a plain daytime yard (or the right-shaped frame for a spot with a photo), never a half-drawn one
+{
+  for (const id of ["stars", "moon", "roofSnow", "treeSnow", "puddles"]) $(id).style.display = "none";
+  $("ground").setAttribute("fill", "#6E9B58"); $("clouds").style.opacity = .35;
+  $("wins").querySelectorAll("rect").forEach(r => r.setAttribute("fill", "#9FC3DA"));
+  document.querySelectorAll(".leaf").forEach(l => l.setAttribute("fill", "#4F7D47"));
+  if (YARDS.some(y => milesBetween(spot, y) <= y.miles)) { $("cam").classList.add("home"); $("scene").style.visibility = "hidden"; }
+}
+
 let S = null, eaters = [];
 function paint(fc) {
   S = skyState(fc);
@@ -242,7 +258,7 @@ function paint(fc) {
   $("fog").setAttribute("opacity", wx === "foggy" ? .55 : 0);
   // a real photo when the spot has one (home, Fort Jennings)
   const yard = YARDS.find(y => milesBetween(spot, y) <= y.miles), home = !!yard;
-  $("photo").hidden = !home; $("drawn").style.display = home ? "none" : "";
+  $("photo").hidden = !home; $("drawn").style.display = home ? "none" : ""; $("scene").style.visibility = "";
   $("cam").classList.toggle("home", !!home);
   let lit = true;
   if (home) {
@@ -388,10 +404,18 @@ $("tray").addEventListener("pointerup", endDrag); $("tray").addEventListener("po
 // ---------- go ----------
 async function go() {
   const fc = await getForecast();
-  if (!fc) { $("where").textContent = "Can't reach the weather right now. Try again in a bit."; return; }
+  if (!fc) {
+    if (S) return;   // already showing a sky from earlier: leave it up
+    $("where").textContent = "Can't reach the weather right now. It will try again by itself.";
+    // a spot with a photo still gets its picture instead of an empty frame
+    const yard = YARDS.find(y => milesBetween(spot, y) <= y.miles);
+    if (yard) { $("photo").hidden = false; $("photo").src = `${yard.pre}-${yard.base}.webp${ART}`; }
+    return;
+  }
   paint(fc);
 }
 go();
+addEventListener("online", go);
 setInterval(go, 10 * 60000);   // the sky moves on: re-check every 10 minutes
 document.addEventListener("visibilitychange", () => { if (!document.hidden) go(); });
 </script>
