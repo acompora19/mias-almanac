@@ -139,8 +139,23 @@ h2{margin:0;font:400 28px/1.1 "IM Fell English",Georgia,serif;white-space:nowrap
 import { HOUR, DAY, LT, dayKey, parseOpenMeteo, derive, gearFor, wearFor, holidayFor, visitorFor, partyFor, grizzyFor, fmtClock, CREW } from "./almanac-core.js";
 
 const ART = "?v=3";   // keep in step with the main page's version tag
-// Tony's real backyard, one picture per kind of weather (yard-<scene>.webp). Shown only when the selected spot is home.
-const YARD = { photo: true, lat: 39.8437, lon: -82.8046, miles: 2 };
+// Real backyards, one picture per kind of weather (<pre>-<scene>.webp). A yard shows when the selected spot is within its miles.
+// "pics" is the scenes that yard has pictures for. Any scene it lacks falls back to its "base" picture, shaded to suit the sky.
+const SCENES = ["sunny", "partly", "cloudy", "rain", "storm", "snow", "aftersnow", "fog", "windy", "golden", "night", "snownight"];
+const YARDS = [
+  { id: "home", pre: "yard", lat: 39.8437, lon: -82.8046, miles: 2, pics: SCENES, base: "sunny" },
+  // Fort Jennings: one sunrise photo so far. Add scene names to pics as the weather pictures (yard-fj-<scene>.webp) arrive.
+  { id: "fj", pre: "yard-fj", lat: 40.9053, lon: -84.2972, miles: 3, pics: ["golden"], base: "golden" },
+];
+// a yard with no picture for this sky: grey, dim or brighten its base picture (a clear sunrise) so it still reads right
+function standIn({ tm, wx }) {
+  const clearish = ["sunny", "partly", "windy"].includes(wx);
+  const filter = wx === "storm" ? "grayscale(.8) brightness(.7)"
+    : wx === "foggy" ? "grayscale(.85) brightness(1.5) contrast(.55)"
+    : !clearish ? `grayscale(.8) brightness(${tm === "day" ? 1.3 : 1})`
+    : tm === "day" ? "brightness(1.5) saturate(1.15)" : "";
+  return { filter, lit: tm !== "night" };
+}
 // which backyard picture fits right now; "lit" means the picture already shows this time of day, so no tint on top
 function yardScene({ tm, wx, snowGround }) {
   const dark = tm === "night", dusk = tm === "morning" || tm === "evening", clearish = ["sunny", "partly", "windy"].includes(wx);
@@ -225,14 +240,16 @@ function paint(fc) {
   $("puddles").style.display = S.wet && !snow ? "" : "none";
   $("wins").querySelectorAll("rect").forEach(r => r.setAttribute("fill", night || tm === "evening" ? "#FFD979" : "#9FC3DA"));
   $("fog").setAttribute("opacity", wx === "foggy" ? .55 : 0);
-  // Tony's photo when we're home
-  const home = YARD.photo && milesBetween(spot, YARD) <= YARD.miles;
+  // a real photo when the spot has one (home, Fort Jennings)
+  const yard = YARDS.find(y => milesBetween(spot, y) <= y.miles), home = !!yard;
   $("photo").hidden = !home; $("drawn").style.display = home ? "none" : "";
   $("cam").classList.toggle("home", !!home);
   let lit = true;
   if (home) {
-    const sc = yardScene(S); lit = sc.lit;
-    const src = `yard-${sc.pic}.webp${ART}`; if ($("photo").getAttribute("src") !== src) $("photo").src = src;
+    let sc = yardScene(S), grade = "";
+    if (!yard.pics.includes(sc.pic)) { const st = standIn(S); sc = { pic: yard.base, lit: st.lit }; grade = st.filter; }
+    lit = sc.lit; $("photo").style.filter = grade;
+    const src = `${yard.pre}-${sc.pic}.webp${ART}`; if ($("photo").getAttribute("src") !== src) $("photo").src = src;
     for (const id of ["sun", "sunGlow", "moon", "stars", "clouds"]) $(id).style.display = "none";
   }
   // the picture shows daytime (or the wrong light), so shade it to match the clock

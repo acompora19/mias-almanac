@@ -354,7 +354,7 @@ footer{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:
 
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script type="module">
-import { partyFor, fishWhere, grizzyFor, ballReport, CREW, visitorFor, HOLIDAY_ART, nextVisit, holidayFor, WEAR, wearFor, DAY, DN, FIRST_HR, GEAR, HOUR, LAST_HR, LT, VERDICT, clamp, compass, dayKey, dayName, derive, fishDay, fishHour, fmtClock, fmtHour, fmtIn, gearFor, moon, moonAlt, parseLocal, parseOpenMeteo, r0, solunar, sunTimes } from "./almanac-core.js";
+import { partyFor, fishWhere, grizzyFor, ballReport, CREW, visitorFor, HOLIDAY_ART, nextVisit, holidayFor, WEAR, wearFor, DAY, DN, FIRST_HR, GEAR, HOUR, LAST_HR, LT, VERDICT, clamp, compass, dayKey, dayName, derive, fishDay, fishHour, fmtClock, fmtHour, fmtIn, gearFor, moon, moonAlt, parseLocal, parseOpenMeteo, r0, solunar, sunTimes, US_STATES, splitPlace } from "./almanac-core.js";
 // Firebase is optional and loads after the page is drawn: if it can't load, the weather still
 // works and spots fall back to the ones saved on this phone.
 let initializeApp = null, F = null;
@@ -1387,9 +1387,18 @@ function openAdd() {
     const q = $("q").value.trim(); if (!q) return;
     $("qres").innerHTML = `<p class="hint">Searching…</p>`;
     try {
-      const r = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en&format=json`, 6000);
-      const res = r.results || [];
-      $("qres").innerHTML = res.length ? res.map((p, i) => `<button type="button" data-i="${i}">${esc(p.name)}<span class="hint">, ${esc([p.admin1, p.country_code].filter(Boolean).join(", "))}</span></button>`).join("") : `<p class="hint">No places found. Try a nearby town.</p>`;
+      // the search only knows town names, so a state typed after the town ("Byron Georgia", "Byron, GA") is used to narrow the list instead
+      const find = async (name, n) => (await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=${n}&language=en&format=json`, 6000)).results || [];
+      const sp = splitPlace(q);
+      let res;
+      if (sp) {
+        const all = await find(sp.town, 50);
+        res = all.filter(p => p.country_code === "US" && p.admin1 === sp.state);
+        if (!res.length) res = await find(q, 6);
+        if (!res.length) res = all;
+      } else res = await find(q, 6);
+      res = res.slice(0, 6);
+      $("qres").innerHTML = res.length ? res.map((p, i) => `<button type="button" data-i="${i}">${esc(p.name)}<span class="hint">, ${esc([p.admin1, p.country_code].filter(Boolean).join(", "))}</span></button>`).join("") : `<p class="hint">No places found. Try just the town name, or a nearby town.</p>`;
       $("qres").querySelectorAll("button").forEach(b => b.onclick = () => {
         const p = res[+b.dataset.i];
         addSpot({ name: p.country_code === "US" && p.admin1 ? `${p.name}, ${stateAbbr(p.admin1)}` : p.name, lat: p.latitude, lon: p.longitude });
@@ -1419,7 +1428,7 @@ function openAdd() {
   });
 }
 function closeAdd() { const f = $("addform"); f.hidden = true; f.innerHTML = ""; }
-const STATES = {Alabama:"AL",Alaska:"AK",Arizona:"AZ",Arkansas:"AR",California:"CA",Colorado:"CO",Connecticut:"CT",Delaware:"DE",Florida:"FL",Georgia:"GA",Hawaii:"HI",Idaho:"ID",Illinois:"IL",Indiana:"IN",Iowa:"IA",Kansas:"KS",Kentucky:"KY",Louisiana:"LA",Maine:"ME",Maryland:"MD",Massachusetts:"MA",Michigan:"MI",Minnesota:"MN",Mississippi:"MS",Missouri:"MO",Montana:"MT",Nebraska:"NE",Nevada:"NV","New Hampshire":"NH","New Jersey":"NJ","New Mexico":"NM","New York":"NY","North Carolina":"NC","North Dakota":"ND",Ohio:"OH",Oklahoma:"OK",Oregon:"OR",Pennsylvania:"PA","Rhode Island":"RI","South Carolina":"SC","South Dakota":"SD",Tennessee:"TN",Texas:"TX",Utah:"UT",Vermont:"VT",Virginia:"VA",Washington:"WA","West Virginia":"WV",Wisconsin:"WI",Wyoming:"WY"};
+const STATES = US_STATES;
 const stateAbbr = s => STATES[s] || s;
 
 async function addSpot(s) {

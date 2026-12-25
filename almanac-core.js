@@ -478,4 +478,23 @@ function fishWhere(F, fc) {
   return { local, pick, alts, tips: tips.slice(0, 3), cond };
 }
 
-export { partyFor, fishWhere, grizzyFor, ballReport, CREW, visitorFor, nextVisit, holidayFor, HOLIDAY_ART, WEAR, wearFor, DAY, DN, FIRST_HR, GEAR, HOUR, LAST_HR, LT, VERDICT, clamp, compass, dayKey, dayName, derive, fishDay, fishHour, fmtClock, fmtHour, fmtIn, gearFor, moon, moonAlt, parseLocal, parseOpenMeteo, r0, solunar, sunTimes };
+// ---------- place search ----------
+// The place search (Open-Meteo geocoding) only matches a town's name, so "Byron Georgia" or "Byron, GA" finds nothing.
+// splitPlace pulls a trailing US state off what was typed: { town: "Byron", state: "Georgia" }, or null when there isn't one.
+const US_STATES = {Alabama:"AL",Alaska:"AK",Arizona:"AZ",Arkansas:"AR",California:"CA",Colorado:"CO",Connecticut:"CT",Delaware:"DE",Florida:"FL",Georgia:"GA",Hawaii:"HI",Idaho:"ID",Illinois:"IL",Indiana:"IN",Iowa:"IA",Kansas:"KS",Kentucky:"KY",Louisiana:"LA",Maine:"ME",Maryland:"MD",Massachusetts:"MA",Michigan:"MI",Minnesota:"MN",Mississippi:"MS",Missouri:"MO",Montana:"MT",Nebraska:"NE",Nevada:"NV","New Hampshire":"NH","New Jersey":"NJ","New Mexico":"NM","New York":"NY","North Carolina":"NC","North Dakota":"ND",Ohio:"OH",Oklahoma:"OK",Oregon:"OR",Pennsylvania:"PA","Rhode Island":"RI","South Carolina":"SC","South Dakota":"SD",Tennessee:"TN",Texas:"TX",Utah:"UT",Vermont:"VT",Virginia:"VA",Washington:"WA","West Virginia":"WV",Wisconsin:"WI",Wyoming:"WY"};
+function splitPlace(q) {
+  const words = String(q || "").replace(/,+/g, " ").trim().split(/\s+/).filter(Boolean);
+  if (/^(usa?|u\.s\.a?\.?)$/i.test(words.slice(-1)[0] || "") && words.length > 1) words.pop();
+  const names = Object.keys(US_STATES), low = w => w.join(" ").toLowerCase().replace(/\./g, "");
+  if (words.length < 2 || names.some(s => s.toLowerCase() === low(words))) return null;   // one word, or just a state's own name
+  // longest state name first, so "Charleston West Virginia" is West Virginia, not Virginia
+  for (const n of [2, 1]) {
+    if (words.length <= n) continue;
+    const tail = low(words.slice(-n));
+    const state = names.find(s => s.toLowerCase() === tail) || (n === 1 && names.find(s => US_STATES[s].toLowerCase() === tail));
+    if (state) return { town: words.slice(0, -n).join(" "), state };
+  }
+  return null;
+}
+
+export { partyFor, fishWhere, grizzyFor, ballReport, CREW, visitorFor, nextVisit, holidayFor, HOLIDAY_ART, WEAR, wearFor, DAY, DN, FIRST_HR, GEAR, HOUR, LAST_HR, LT, VERDICT, clamp, compass, dayKey, dayName, derive, fishDay, fishHour, fmtClock, fmtHour, fmtIn, gearFor, moon, moonAlt, parseLocal, parseOpenMeteo, r0, solunar, sunTimes, US_STATES, splitPlace };
